@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CRE Hub
 
-## Getting Started
+Single-user deal and contact tracker for a commercial real estate broker (industrial / small-bay / flex).
+Next.js + Postgres, password-gated, mobile-first.
 
-First, run the development server:
+## What's in it
+
+- **Contacts / owners**: tiers A/B/C, source, mailing address, multiple properties per owner, conversation log with next follow-up date, search across names, phones and property addresses.
+- **Import**: CSV or .xlsx, auto column mapping with manual override, preview, tier check. Rows with the same owner name + mailing address merge into one contact with several properties. Runs in 500-row batches.
+- **Pipelines**: leasing and sale tracked separately, stage chips, board view on wide screens, key dates (optionally added to follow-ups), activity feed with stage-change history.
+- **Analyzer**: NOI build-up, cap rate, price/SF, DSCR, debt yield, cash-on-cash, break-even occupancy, max price at each threshold ("where the deal breaks"), price × rate sensitivity grid, lease economics (escalations, free rent, TI, NER undiscounted and discounted, landlord payback), commission with tiers, co-broke and house split. Inputs save per deal. Thresholds are set in Settings.
+- **Dashboard** and **Follow-ups**: overdue/today/upcoming across contacts and deals; mark done, snooze, reschedule.
+
+## Local development
 
 ```bash
+cp .env.example .env.local   # fill in DATABASE_URL, APP_PASSWORD, SESSION_SECRET
+npm install
+npm run db:migrate
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm test                     # analyzer math tests
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Schema changes: edit `src/db/schema.ts`, then `npm run db:generate` and commit the new file in `drizzle/`.
+Migrations run automatically on `npm start`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy on Railway
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. New project → **Deploy from GitHub repo** → `cre-hub`.
+2. In the project, **+ New → Database → PostgreSQL**.
+3. On the app service → **Variables**:
+   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
+   - `APP_PASSWORD` = your password
+   - `SESSION_SECRET` = output of `openssl rand -hex 32`
+4. **Settings → Networking → Generate domain**. Railway builds with `npm run build` and starts with `npm start` (which migrates first).
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Backups: `pg_dump "$DATABASE_URL" > backup.sql` from any machine with the connection string (Railway shows a public URL under the Postgres service's Connect tab).
