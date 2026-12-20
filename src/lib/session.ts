@@ -5,8 +5,13 @@ export const SESSION_DAYS = 30;
 
 function secret(): string {
   const s = process.env.SESSION_SECRET;
-  if (!s || s.length < 16) throw new Error("SESSION_SECRET must be set (16+ chars)");
-  return s;
+  if (s && s.length >= 16) return s;
+  // Fallback: derive the signing key from values that are already secret on the server.
+  // Changing APP_PASSWORD then also signs every device out, which is what you'd want.
+  const pw = process.env.APP_PASSWORD;
+  const db = process.env.DATABASE_URL;
+  if (!pw || !db) throw new Error("Set SESSION_SECRET, or APP_PASSWORD and DATABASE_URL");
+  return `derived:${pw}:${db}`;
 }
 
 async function hmac(message: string): Promise<string> {

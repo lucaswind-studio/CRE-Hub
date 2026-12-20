@@ -31,7 +31,7 @@ Migrations run automatically on `npm start`.
 3. On the app service → **Variables**:
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
    - `APP_PASSWORD` = your password
-   - `SESSION_SECRET` = output of `openssl rand -hex 32`
+   - `SESSION_SECRET` (optional) = output of `openssl rand -hex 32`. If unset, the cookie key is derived from the password and database URL.
 4. **Settings → Networking → Generate domain**. Railway builds with `npm run build` and starts with `npm start` (which migrates first).
 
 Backups: `pg_dump "$DATABASE_URL" > backup.sql` from any machine with the connection string (Railway shows a public URL under the Postgres service's Connect tab).
