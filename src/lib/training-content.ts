@@ -656,3 +656,164 @@ export const STARTER_CARDS: StarterCard[] = [
     applyAnswer: "A Phase I that flags it, then likely a Phase II with sampling. Tell the seller early, because it affects time, price and the loan.",
   },
 ];
+
+export type Scenario = {
+  id: string;
+  module: ModuleKey;
+  setup: string | null; // who is talking, when it isn't obvious from the line
+  line: string; // what they say
+  strong: string;
+  points: string[]; // covering every one counts as right
+  avoid: string;
+};
+
+export const SCENARIOS: Scenario[] = [
+  // ---------- owners ----------
+  {
+    id: "not-selling",
+    module: "owners",
+    setup: "Cold call, first minute.",
+    line: "I'm not interested in selling.",
+    strong: "\"Fair enough, most owners I call aren't. Do you lease the building out or use it yourself?\"",
+    points: ["Agreed instead of arguing", "Asked one easy question", "Didn't pitch"],
+    avoid: "\"But prices are really high right now.\"",
+  },
+  {
+    id: "how-many-sold",
+    module: "owners",
+    setup: "Same call.",
+    line: "How many of these have you sold?",
+    strong: "\"I'm new to commercial. My background is residential and investment property, and I'm focusing only on small industrial here. If we ever did something, my broker would be involved. For now I'm just offering a list of recent sales.\"",
+    points: ["Told the truth plainly", "Said what I focus on", "Mentioned my broker", "Made a small offer"],
+    avoid: "\"We've sold several in the area,\" unless it's true.",
+  },
+  {
+    id: "have-a-broker",
+    module: "owners",
+    setup: null,
+    line: "I already have a broker.",
+    strong: "\"Good, stay with them. Is the building listed with them now?\" If yes, thank them and end the call. If no: \"Would a list of recent sales still be useful?\"",
+    points: ["Respected the relationship", "Asked if it's listed", "Would end the call if it is"],
+    avoid: "Criticizing the other broker.",
+  },
+  {
+    id: "what-is-it-worth",
+    module: "owners",
+    setup: null,
+    line: "So what's my building worth?",
+    strong: "\"I'd be guessing without seeing it and the leases. Can I come by for 15 minutes, then give you a range with my broker's review?\"",
+    points: ["Gave no number", "Said what I need to see", "Asked for a visit"],
+    avoid: "Throwing out a price per foot.",
+  },
+  {
+    id: "got-a-buyer",
+    module: "owners",
+    setup: null,
+    line: "Do you have a buyer?",
+    strong: "\"Not a specific one, and I won't pretend I do. If you had a number in mind, what would it be?\"",
+    points: ["Honest about having no buyer", "Turned it into a question about them"],
+    avoid: "\"I have buyers lined up.\"",
+  },
+  {
+    id: "crazy-price",
+    module: "owners",
+    setup: "The comps support about $1.2M.",
+    line: "I'd sell for two million.",
+    strong: "\"I can't back that up yet. What's it based on? I'll send you the recorded sales and we can compare.\"",
+    points: ["Didn't agree to the price", "Asked where it came from", "Offered evidence"],
+    avoid: "Taking an overpriced listing just to get one.",
+  },
+  {
+    id: "taxes-kill-me",
+    module: "owners",
+    setup: "Owner since 1998.",
+    line: "If I sell, taxes will kill me.",
+    strong: "\"They might be large after that long. Has your CPA worked out the number, including recapture? If you'd buy other investment property, ask them about a 1031 exchange. If it helps, I can estimate the sale side so they have something to work with.\"",
+    points: ["Took the concern seriously", "Sent them to a CPA", "Mentioned a 1031 without promising", "Offered a next step"],
+    avoid: "Giving tax advice or a tax figure.",
+  },
+  {
+    id: "fee-too-high",
+    module: "owners",
+    setup: "Listing meeting.",
+    line: "Your fee is too high. The other guy is cheaper.",
+    strong: "\"He may be the right choice if the work is the same. Here's what mine pays for: the pricing work, the marketing and offering a share to other brokers. Can we compare what you'd net with each plan?\"",
+    points: ["Didn't cut the fee on the spot", "Said what the fee pays for", "Moved to the owner's net"],
+    avoid: "Saying the fee is \"standard.\" Fees are negotiable and set by each brokerage.",
+  },
+  // ---------- leasing ----------
+  {
+    id: "nnn-explained",
+    module: "leasing",
+    setup: "A first-time tenant.",
+    line: "The sign said $12. Why is the quote higher?",
+    strong: "\"The $12 is base rent. It's a triple net lease, so you also pay your share of taxes, insurance and maintenance, about $4.50 here. Plan on $16.50 a foot, or $2,750 a month for 2,000 feet, plus your own utilities.\"",
+    points: ["Explained NNN without jargon", "Gave the total per SF", "Turned it into a monthly check"],
+    avoid: "\"That's just how it works.\"",
+  },
+  {
+    id: "ti-short-term",
+    module: "leasing",
+    setup: "Owner on an offer: two years, $10 a foot of TI.",
+    line: "They want me to pay for all that?",
+    strong: "\"On a two-year lease I'd push back too. We could counter with a longer term, a smaller allowance or a higher rent. Let me show you the net effective rent on each so you can pick.\"",
+    points: ["Agreed the ask is heavy for the term", "Gave at least two counters", "Offered to compare by NER"],
+    avoid: "Telling them to refuse without a counter.",
+  },
+  {
+    id: "rent-below-market",
+    module: "leasing",
+    setup: "A long-time owner.",
+    line: "My tenants are great. I haven't raised rent in six years.",
+    strong: "\"Good tenants are worth keeping. Do you know how far under the market you are? If it's $2 on 10,000 feet, that's $20,000 a year. You could close part of the gap at renewal and still keep them.\"",
+    points: ["Respected the tenant relationship", "Put the gap in dollars", "Suggested a gradual step"],
+    avoid: "\"You're leaving money on the table,\" or quoting a market rent I haven't checked.",
+  },
+  // ---------- sales ----------
+  {
+    id: "cap-rate-explained",
+    module: "sales",
+    setup: null,
+    line: "What's a cap rate, and why do I care?",
+    strong: "\"It's the building's yearly income after expenses, divided by the price. Buyers use it to compare buildings. If yours makes $90,000 and buyers want 7.5%, that points to about $1.2 million. More income or a lower cap rate means a higher price.\"",
+    points: ["Defined it in one sentence", "Used round numbers", "Tied it to their price"],
+    avoid: "Explaining it with more jargon.",
+  },
+  {
+    id: "why-lower-offer",
+    module: "sales",
+    setup: "An investor offered 10% under asking.",
+    line: "Why won't they pay my price?",
+    strong: "\"At your price the rent covers the loan 1.1 times, and their lender wants 1.25. So the bank lends less and they'd need more cash. We can find a cash buyer or an owner-user, raise the income, or meet them on price.\"",
+    points: ["Explained DSCR simply", "Blamed the math, not the buyer or owner", "Offered options"],
+    avoid: "\"The offer is an insult,\" or pressing them to accept.",
+  },
+  {
+    id: "rent-or-buy",
+    module: "sales",
+    setup: "A tenant with a healthy business.",
+    line: "Should I just buy a building?",
+    strong: "\"Maybe. Will you need about this much space for the next several years, and can you put 10 to 20% down plus closing costs? If so, let's compare owning with rent, and have an SBA lender tell you what you qualify for.\"",
+    points: ["Asked about time and space needs", "Asked about cash", "Suggested comparing the full cost", "Sent them to a lender"],
+    avoid: "Saying buying is always better.",
+  },
+  // ---------- buildings ----------
+  {
+    id: "will-it-fit",
+    module: "buildings",
+    setup: "A cabinet maker on a tour.",
+    line: "This looks perfect. Can I sign?",
+    strong: "\"Let's check four things first: that zoning allows a cabinet shop, that the power runs your machines, that the fire system suits wood and finishes, and that your trucks can load here. Then we'll send an LOI.\"",
+    points: ["Zoning", "Power", "Fire and dust safety", "Loading"],
+    avoid: "Assuming it works because the last tenant was similar.",
+  },
+  {
+    id: "loi-signed",
+    module: "buildings",
+    setup: "Owner after signing an LOI.",
+    line: "Great, so it's sold?",
+    strong: "\"Not yet. The LOI sets the main terms, but it's mostly non-binding. Next is the contract, then the buyer's inspection period, when they can usually still walk. Let's pull your leases and expense records now so nothing slows it down.\"",
+    points: ["Said it isn't sold", "Explained the next two steps", "Gave the owner a job to do"],
+    avoid: "Letting them make plans around the money.",
+  },
+];

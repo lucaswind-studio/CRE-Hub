@@ -6,9 +6,11 @@ import { recordAnswer } from "@/app/(app)/training/actions";
 import type { PracticeItem } from "@/lib/training-data";
 import { CardStep } from "./CardStep";
 import { DrillStep } from "./DrillStep";
-import { BIG, useKeys, type SaveState } from "./step";
+import { ScenarioStep } from "./ScenarioStep";
+import { BIG, useKeys, type AnswerOptions, type SaveState } from "./step";
 
-type Answer = { clientId: string; correct: boolean; advance: boolean };
+type Answer = AnswerOptions & { clientId: string; correct: boolean };
+type MissedItem = { item: PracticeItem; leftOut?: string[] };
 
 const SAVE_TIMEOUT_MS = 12_000;
 const TAP_GUARD_MS = 350;
@@ -25,7 +27,7 @@ export function PracticeSession({ title, initialItems }: { title: string; initia
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [save, setSave] = useState<SaveState>("idle");
   const [right, setRight] = useState(0);
-  const [missed, setMissed] = useState<PracticeItem[]>([]);
+  const [missed, setMissed] = useState<MissedItem[]>([]);
   const [stopped, setStopped] = useState(false);
 
   const busy = useRef(false);
@@ -74,7 +76,7 @@ export function PracticeSession({ title, initialItems }: { title: string; initia
       return;
     }
     if (a.correct) setRight((n) => n + 1);
-    else setMissed((m) => [...m, item]);
+    else setMissed((m) => [...m, { item, leftOut: a.leftOut }]);
     if (a.advance) next();
     else setSave("saved");
   }
@@ -94,7 +96,7 @@ export function PracticeSession({ title, initialItems }: { title: string; initia
   const step = {
     save,
     tap,
-    onAnswer: (correct: boolean, advance = false) => { submit({ clientId: newClientId(), correct, advance }); },
+    onAnswer: (correct: boolean, options?: AnswerOptions) => { submit({ ...options, clientId: newClientId(), correct }); },
     onNext: () => tap(() => { if (save === "saved") next(); }),
   };
 
@@ -114,7 +116,9 @@ export function PracticeSession({ title, initialItems }: { title: string; initia
       </div>
 
       {/* The key gives every question a clean start, even when the same drill comes up twice. */}
-      {item.kind === "card" ? <CardStep key={index} item={item} {...step} /> : <DrillStep key={index} item={item} {...step} />}
+      {item.kind === "card" && <CardStep key={index} item={item} {...step} />}
+      {item.kind === "drill" && <DrillStep key={index} item={item} {...step} />}
+      {item.kind === "scenario" && <ScenarioStep key={index} item={item} {...step} />}
 
       {save === "failed" && answer && (
         <div role="alert" className="flag-bad rounded-xl border p-3 text-sm">
@@ -126,7 +130,7 @@ export function PracticeSession({ title, initialItems }: { title: string; initia
   );
 }
 
-function Finish({ title, right, answered, missed }: { title: string; right: number; answered: number; missed: PracticeItem[] }) {
+function Finish({ title, right, answered, missed }: { title: string; right: number; answered: number; missed: MissedItem[] }) {
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <section className="card card-pad text-center">
@@ -141,7 +145,7 @@ function Finish({ title, right, answered, missed }: { title: string; right: numb
         <section className="card card-pad">
           <h2 className="h2">What you missed</h2>
           <ul className="mt-1 divide-y divide-slate-100">
-            {missed.map((m, i) => <li key={i} className="py-3 text-sm"><Missed item={m} /></li>)}
+            {missed.map((m, i) => <li key={i} className="py-3 text-sm"><Missed {...m} /></li>)}
           </ul>
         </section>
       )}
@@ -149,7 +153,17 @@ function Finish({ title, right, answered, missed }: { title: string; right: numb
   );
 }
 
-function Missed({ item }: { item: PracticeItem }) {
+function Missed({ item, leftOut }: MissedItem) {
+  if (item.kind === "scenario") {
+    const { scenario } = item;
+    return (
+      <>
+        <div className="font-medium">&ldquo;{scenario.line}&rdquo;</div>
+        {!!leftOut?.length && <div className="text-red-700">Left out: {leftOut.join(" · ")}</div>}
+        <div className="mt-1 text-slate-600">{scenario.strong}</div>
+      </>
+    );
+  }
   if (item.kind === "drill") {
     const { drill } = item;
     return (

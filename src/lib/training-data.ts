@@ -2,7 +2,7 @@ import "server-only";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { db, trainingAttempts, trainingCards, trainingProgress } from "@/db";
 import { todayISO } from "./format";
-import { STARTER_CARDS } from "./training-content";
+import { SCENARIOS, STARTER_CARDS, type Scenario } from "./training-content";
 import {
   applyAnswer, cardMode, newProgress, orderForReview, pickChoices, type CardMode, type ModuleKey,
 } from "./training";
@@ -10,6 +10,7 @@ import { DRILL_IDS, drillModule, isDrillId, makeDrill, type Drill, type DrillId 
 
 export const cardKey = (id: number) => `card:${id}`;
 export const drillKey = (id: DrillId) => `drill:${id}`;
+export const scenarioKey = (id: string) => `scenario:${id}`;
 
 /** Adds any missing starter cards. Never touches existing rows, so edits and archived cards stay as they are. */
 export async function ensureStarterCards() {
@@ -71,17 +72,17 @@ export async function buildCardPractice(module: ModuleKey): Promise<CardItem[]> 
 // ---------- Drills ----------
 
 export type DrillItem = { kind: "drill"; itemKey: string; drill: Drill };
-export type PracticeItem = CardItem | DrillItem;
 
-/** Every drill type with its progress, or null if it's new. The schedule belongs to the type, not the numbers. */
-export async function loadDrills() {
-  const keys = DRILL_IDS.map(drillKey);
-  const rows = await db.select().from(trainingProgress).where(inArray(trainingProgress.itemKey, keys));
-  return DRILL_IDS.map((id) => ({
-    id,
-    module: drillModule(id),
-    progress: rows.find((r) => r.itemKey === drillKey(id)) ?? null,
-  }));
+/** Adds progress (null if new) to things that live in code rather than the database. */
+async function withProgress<T extends { itemKey: string }>(items: T[]) {
+  const rows = await db.select().from(trainingProgress).where(inArray(trainingProgress.itemKey, items.map((i) => i.itemKey)));
+  const byKey = new Map(rows.map((r) => [r.itemKey, r]));
+  return items.map((i) => ({ ...i, progress: byKey.get(i.itemKey) ?? null }));
+}
+
+/** Every drill type. The schedule belongs to the type, not the numbers. */
+export function loadDrills() {
+  return withProgress(DRILL_IDS.map((id) => ({ id, itemKey: drillKey(id), module: drillModule(id) })));
 }
 
 /** New numbers each time, picked here so the page can't disagree with the server. */
@@ -97,12 +98,28 @@ export async function buildMathPractice(module: ModuleKey): Promise<DrillItem[]>
   return Array.from({ length: Math.max(drills.length, MIN_MATH_ITEMS) }, (_, i) => drillItem(drills[i % drills.length].id));
 }
 
+// ---------- Scenarios ----------
+
+export type ScenarioItem = { kind: "scenario"; itemKey: string; scenario: Scenario };
+export type PracticeItem = CardItem | DrillItem | ScenarioItem;
+
+export function loadScenarios() {
+  return withProgress(SCENARIOS.map((s) => ({ itemKey: scenarioKey(s.id), module: s.module, scenario: s })));
+}
+
+export async function buildScenarioPractice(module: ModuleKey): Promise<ScenarioItem[]> {
+  const mine = (await loadScenarios()).filter((s) => s.module === module);
+  return orderForReview(mine, todayISO()).map(({ itemKey, scenario }) => ({ kind: "scenario", itemKey, scenario }));
+}
+
 // ---------- Saving answers ----------
 
 /** Module for an item, looked up on the server so the browser can't record against something that isn't there. */
 async function moduleForItem(itemKey: string): Promise<string | null> {
   const drill = itemKey.match(/^drill:(.+)$/)?.[1];
   if (drill) return isDrillId(drill) ? drillModule(drill) : null;
+  const scenario = itemKey.match(/^scenario:(.+)$/)?.[1];
+  if (scenario) return SCENARIOS.find((s) => s.id === scenario)?.module ?? null;
   const id = Number(itemKey.match(/^card:(\d{1,9})$/)?.[1]);
   if (!id) return null;
   const [card] = await db.select({ module: trainingCards.module }).from(trainingCards).where(eq(trainingCards.id, id));

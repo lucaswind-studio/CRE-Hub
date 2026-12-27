@@ -4,12 +4,17 @@ import { useEffect, useRef } from "react";
 
 export type SaveState = "idle" | "saving" | "saved" | "failed";
 
+export type AnswerOptions = {
+  advance?: boolean; // move on as soon as it's saved instead of waiting for Next
+  leftOut?: string[]; // points to list on the finish screen
+};
+
 /** What the practice screen gives each question. */
 export type StepProps<T> = {
   item: T;
   save: SaveState;
-  /** Records the answer once. With `advance`, moves on as soon as it's saved instead of waiting for Next. */
-  onAnswer: (correct: boolean, advance?: boolean) => void;
+  /** Records the answer once. */
+  onAnswer: (correct: boolean, options?: AnswerOptions) => void;
   onNext: () => void;
   /** Runs `fn` unless the screen changed a moment ago, so a double tap can't hit the button that just appeared. */
   tap: (fn: () => void) => void;

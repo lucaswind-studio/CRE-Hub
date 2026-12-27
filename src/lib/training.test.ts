@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   applyAnswer, cardMode, findDuplicate, isDue, MODULE_KEYS, newProgress, orderForReview, pickChoices, safeReturnTo,
 } from "./training";
-import { STARTER_CARDS } from "./training-content";
+import { SCENARIOS, STARTER_CARDS } from "./training-content";
 
 const TODAY = "2026-12-28";
 const at = (box: number, dueDate: string) => ({ box, dueDate, timesSeen: 4, timesRight: 3 });
@@ -90,4 +90,16 @@ test("80 starter cards, 20 per module, unique slugs, every field filled", () => 
   assert.equal(new Set(STARTER_CARDS.map((c) => c.slug)).size, 80);
   for (const m of MODULE_KEYS) assert.equal(STARTER_CARDS.filter((c) => c.module === m).length, 20, m);
   for (const c of STARTER_CARDS) for (const [k, v] of Object.entries(c)) assert.ok(v.trim() && v === v.trim(), `${c.slug}.${k}`);
+});
+
+test("16 scenarios with unique ids, every field filled and separate points to tick", () => {
+  assert.equal(new Set(SCENARIOS.map((s) => s.id)).size, 16);
+  const count = Object.fromEntries(MODULE_KEYS.map((m) => [m, SCENARIOS.filter((s) => s.module === m).length]));
+  assert.deepEqual(count, { leasing: 3, sales: 3, owners: 8, buildings: 2 });
+  for (const s of SCENARIOS) {
+    assert.match(s.id, /^[a-z-]+$/);
+    assert.notEqual(s.setup, "");
+    for (const v of [s.line, s.strong, s.avoid, ...s.points]) assert.ok(v.trim() && v === v.trim() && !/[*`]/.test(v), `${s.id}: ${v}`);
+    assert.ok(s.points.length >= 2 && new Set(s.points).size === s.points.length, s.id);
+  }
 });

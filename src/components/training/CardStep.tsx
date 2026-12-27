@@ -19,7 +19,7 @@ export function CardStep({ item, save, onAnswer, onNext, tap }: StepProps<CardIt
   const gradeSelf = (correct: boolean) => tap(() => {
     if (answered) return;
     setGrade(correct);
-    onAnswer(correct, true); // the answer is already on screen, so go straight on
+    onAnswer(correct, { advance: true }); // the answer is already on screen, so go straight on
   });
 
   useKeys((key) => {

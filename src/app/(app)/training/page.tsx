@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { todayISO } from "@/lib/format";
 import { isDue, LEARNED_BOX, MODULES } from "@/lib/training";
-import { isUsable, loadCards, loadDrills } from "@/lib/training-data";
+import { isUsable, loadCards, loadDrills, loadScenarios } from "@/lib/training-data";
 
 export const metadata = { title: "Training" };
 
 export default async function TrainingPage() {
-  const [cards, drills] = await Promise.all([loadCards(), loadDrills()]);
+  const [cards, drills, scenarios] = await Promise.all([loadCards(), loadDrills(), loadScenarios()]);
   const today = todayISO();
   const usable = cards.filter(isUsable);
   const undefinedCount = cards.filter((c) => !c.archivedAt && !c.definition).length;
@@ -32,7 +32,7 @@ export default async function TrainingPage() {
         {MODULES.map((m) => {
           const mine = usable.filter((c) => c.module === m.key);
           const learned = mine.filter((c) => (c.progress?.box ?? 1) >= LEARNED_BOX).length;
-          const due = [...mine, ...drills.filter((d) => d.module === m.key)].filter((c) => c.progress && isDue(c.progress, today)).length;
+          const due = [...mine, ...[...drills, ...scenarios].filter((d) => d.module === m.key)].filter((c) => c.progress && isDue(c.progress, today)).length;
           return (
             <section key={m.key} className="card card-pad">
               <h2 className="h2">{m.name}</h2>
@@ -48,6 +48,7 @@ export default async function TrainingPage() {
                   <Link href={`/training/practice?module=${m.key}&type=cards`} className="btn-secondary flex-1">Cards</Link>
                 )}
                 <Link href={`/training/practice?module=${m.key}&type=math`} className="btn-secondary flex-1">Math</Link>
+                <Link href={`/training/practice?module=${m.key}&type=scenarios`} className="btn-secondary flex-1">Scenarios</Link>
               </div>
             </section>
           );
