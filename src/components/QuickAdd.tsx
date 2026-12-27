@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 export function QuickAdd({ className = "" }: { className?: string }) {
   const [open, setOpen] = useState(false);
+  const [here, setHere] = useState(""); // page to come back to after adding a training term
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -13,15 +14,21 @@ export function QuickAdd({ className = "" }: { className?: string }) {
     document.addEventListener("click", close);
     return () => document.removeEventListener("click", close);
   }, []);
+  const toggle = () => {
+    const { pathname, search } = window.location;
+    setHere(pathname === "/training/terms/new" ? "" : pathname + search);
+    setOpen((o) => !o);
+  };
   const links = [
     { href: "/contacts/new", label: "New contact" },
     { href: "/deals/new?kind=lease", label: "New lease deal" },
     { href: "/deals/new?kind=sale", label: "New sale deal" },
     { href: "/follow-ups/new", label: "New follow-up" },
+    { href: `/training/terms/new${here ? `?returnTo=${encodeURIComponent(here)}` : ""}`, label: "New training term" },
   ];
   return (
     <div ref={ref} className={`relative ${className}`}>
-      <button type="button" onClick={() => setOpen((o) => !o)} className="btn-primary" aria-expanded={open}>
+      <button type="button" onClick={toggle} className="btn-primary" aria-expanded={open}>
         <span className="text-lg leading-none">+</span> Add
       </button>
       {open && (

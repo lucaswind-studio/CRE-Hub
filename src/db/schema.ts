@@ -155,3 +155,53 @@ export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),
 });
+
+// ---------- Training (kept separate: no links to contacts, deals or follow-ups) ----------
+
+export const trainingCards = pgTable(
+  "training_cards",
+  {
+    id: serial("id").primaryKey(),
+    slug: text("slug").unique(), // starter cards only; null for terms the user added
+    module: text("module").notNull(), // 'leasing' | 'sales' | 'owners' | 'buildings'
+    term: text("term").notNull(),
+    definition: text("definition"), // null = "Needs a definition", not quizzed
+    applyQuestion: text("apply_question"),
+    applyAnswer: text("apply_answer"),
+    heardWhere: text("heard_where"),
+    isCustom: boolean("is_custom").default(false).notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("training_cards_module_idx").on(t.module)],
+);
+
+export const trainingProgress = pgTable(
+  "training_progress",
+  {
+    id: serial("id").primaryKey(),
+    itemKey: text("item_key").notNull().unique(), // 'card:12' | 'drill:noi' | 'scenario:not-selling'
+    box: integer("box").default(1).notNull(), // 1–5
+    dueDate: date("due_date").notNull(),
+    timesSeen: integer("times_seen").default(0).notNull(),
+    timesRight: integer("times_right").default(0).notNull(),
+    lastSeenDate: date("last_seen_date"),
+    ...timestamps,
+  },
+  (t) => [index("training_progress_due_idx").on(t.dueDate)],
+);
+
+export const trainingAttempts = pgTable(
+  "training_attempts",
+  {
+    id: serial("id").primaryKey(),
+    clientId: text("client_id").notNull().unique(), // made in the browser, so a retry can't save twice
+    itemKey: text("item_key").notNull(),
+    module: text("module").notNull(),
+    date: date("date").notNull(), // New York date
+    mode: text("mode").notNull(), // 'daily' | 'practice'
+    correct: boolean("correct").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("training_attempts_date_idx").on(t.date), index("training_attempts_item_idx").on(t.itemKey)],
+);
