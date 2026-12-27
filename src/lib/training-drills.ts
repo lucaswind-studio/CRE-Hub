@@ -782,6 +782,11 @@ export function drillModule(id: DrillId): ModuleKey {
   return DEFS[id].module;
 }
 
+/** The parts of a drill that don't depend on its numbers. */
+export function drillInfo(id: DrillId): Pick<Drill, "question" | "miss"> {
+  return { question: DEFS[id].question, miss: DEFS[id].miss };
+}
+
 /** Builds a drill from exact inputs. Tests use it for the worked examples. */
 export function buildDrill<K extends DrillId>(id: K, inputs: InputsOf<K>): Drill {
   const d = DEFS[id] as unknown as Def<InputsOf<K>>;

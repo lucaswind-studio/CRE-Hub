@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db, trainingCards, trainingProgress } from "@/db";
 import { requireAuth } from "@/lib/auth";
 import { findDuplicate, MODULE_KEYS, safeReturnTo } from "@/lib/training";
-import { cardKey, ensureStarterCards, saveAnswer } from "@/lib/training-data";
+import { cardKey, ensureStarterCards, loadStreak, saveAnswer } from "@/lib/training-data";
 
 function refresh() {
   revalidatePath("/", "layout");
@@ -31,6 +31,13 @@ export async function recordAnswer(input: z.input<typeof answerSchema>): Promise
   const parsed = answerSchema.safeParse(input);
   if (!parsed.success) return { ok: false };
   return { ok: await saveAnswer(parsed.data) };
+}
+
+/** Called once when the daily session ends: refreshes the other pages and returns the new streak. */
+export async function finishSession(): Promise<{ streak: number }> {
+  await requireAuth();
+  refresh();
+  return { streak: await loadStreak() };
 }
 
 // ---------- Terms ----------

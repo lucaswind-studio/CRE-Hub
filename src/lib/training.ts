@@ -62,6 +62,75 @@ export function orderForReview<T extends { progress: Pick<Progress, "dueDate"> |
   );
 }
 
+// ---------- Daily session ----------
+
+/** Tune the daily session here. */
+export const SESSION = {
+  cards: 12,
+  drills: 3,
+  scenarios: 1,
+  maxNewCards: 5, // a day, unless there aren't enough other cards
+  streakAnswers: 10, // scored answers that make a day count
+};
+
+export type SessionCandidate = { itemKey: string; module: ModuleKey; progress: Pick<Progress, "dueDate"> | null };
+
+/** New items one module at a time, starting with the module that has been introduced least. */
+function rotateModules<T extends SessionCandidate>(fresh: T[], all: T[]): T[] {
+  const left = MODULE_KEYS.map((key) => ({
+    seen: all.filter((i) => i.module === key && i.progress).length,
+    items: fresh.filter((i) => i.module === key),
+  }));
+  const out: T[] = [];
+  while (out.length < fresh.length) {
+    const next = left.filter((m) => m.items.length).reduce((a, b) => (b.seen < a.seen ? b : a));
+    out.push(next.items.shift()!);
+    next.seen++;
+  }
+  return out;
+}
+
+/**
+ * What's left of today's group of cards, drills or scenarios.
+ * Due first (oldest first), then new, then due soonest. Everything is worked out from what has been
+ * answered so far, so reopening the app gives the same remaining items in the same order.
+ */
+export function pickForSession<T extends SessionCandidate>(
+  all: T[],
+  o: { size: number; maxNew?: number; today: string; done: ReadonlySet<string>; newDone?: number },
+): T[] {
+  const open = all.filter((i) => !o.done.has(i.itemKey));
+  const room = Math.max(0, o.size - o.done.size);
+  const seen = orderForReview(open.filter((i) => i.progress), o.today);
+  const due = seen.filter((i) => isDue(i.progress!, o.today));
+  const later = seen.slice(due.length);
+  const fresh = rotateModules(open.filter((i) => !i.progress), all);
+  const newRoom = Math.min(Math.max(0, (o.maxNew ?? o.size) - (o.newDone ?? 0)), Math.max(0, room - due.length));
+  return [...due, ...fresh.slice(0, newRoom), ...later, ...fresh.slice(newRoom)].slice(0, room);
+}
+
+/** Days in a row that count, through today, or through yesterday if today isn't done yet. */
+export function streakLength(goodDays: Iterable<string>, today: string): number {
+  const days = new Set(goodDays);
+  let day = days.has(today) ? today : addDaysISO(today, -1);
+  let n = 0;
+  while (days.has(day)) {
+    n++;
+    day = addDaysISO(day, -1);
+  }
+  return n;
+}
+
+/** Items missed at least once: lowest share right first, then the most misses. */
+export function weakest<T extends { progress: Pick<Progress, "timesSeen" | "timesRight"> | null }>(items: T[], count: number): T[] {
+  const share = (i: T) => i.progress!.timesRight / i.progress!.timesSeen;
+  const misses = (i: T) => i.progress!.timesSeen - i.progress!.timesRight;
+  return items
+    .filter((i) => i.progress && misses(i) > 0)
+    .sort((a, b) => share(a) - share(b) || misses(b) - misses(a))
+    .slice(0, count);
+}
+
 // ---------- Cards ----------
 
 export type CardText = {

@@ -5,6 +5,8 @@ import { loadDeals, loadFollowUps, summarize, OPEN_STAGES } from "@/lib/queries"
 import { addDaysISO, fmtCompactMoney, fmtDate, fmtMoney, todayISO, APP_TZ } from "@/lib/format";
 import { FollowUpRow } from "@/components/FollowUpRow";
 import { QuickAdd } from "@/components/QuickAdd";
+import { TodayRow } from "@/components/training/TodayRow";
+import { loadDaily } from "@/lib/training-data";
 import type { DealKind } from "@/lib/constants";
 
 export const metadata = { title: "Dashboard" };
@@ -12,7 +14,7 @@ export const metadata = { title: "Dashboard" };
 export default async function Dashboard() {
   const today = todayISO();
   const horizon = addDaysISO(today, 14);
-  const [follow, lease, sale, keyDates, [{ contactCount }]] = await Promise.all([
+  const [follow, lease, sale, keyDates, [{ contactCount }], training] = await Promise.all([
     loadFollowUps({ until: horizon, limit: 200 }),
     loadDeals("lease"),
     loadDeals("sale"),
@@ -24,6 +26,7 @@ export default async function Dashboard() {
       .orderBy(asc(dealDates.date))
       .limit(15),
     db.select({ contactCount: sql<number>`count(*)::int` }).from(contacts),
+    loadDaily({ addMissing: false }),
   ]);
 
   const overdue = follow.filter((f) => f.dueDate < today);
@@ -47,6 +50,8 @@ export default async function Dashboard() {
         <Tile href="/deals/lease" label="Active lease deals" value={lease.filter((d) => OPEN_STAGES.lease.includes(d.stage)).length} />
         <Tile href="/deals/sale" label="Active sale deals" value={sale.filter((d) => OPEN_STAGES.sale.includes(d.stage)).length} />
       </div>
+
+      <TodayRow daily={training} />
 
       <div className="grid gap-4 lg:grid-cols-5">
         <section className="card card-pad lg:col-span-3">
