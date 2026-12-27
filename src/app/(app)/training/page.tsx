@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { todayISO } from "@/lib/format";
 import { isDue, LEARNED_BOX, MODULES } from "@/lib/training";
-import { isUsable, loadCards } from "@/lib/training-data";
+import { isUsable, loadCards, loadDrills } from "@/lib/training-data";
 
 export const metadata = { title: "Training" };
 
 export default async function TrainingPage() {
-  const cards = await loadCards();
+  const [cards, drills] = await Promise.all([loadCards(), loadDrills()]);
   const today = todayISO();
   const usable = cards.filter(isUsable);
   const undefinedCount = cards.filter((c) => !c.archivedAt && !c.definition).length;
@@ -32,7 +32,7 @@ export default async function TrainingPage() {
         {MODULES.map((m) => {
           const mine = usable.filter((c) => c.module === m.key);
           const learned = mine.filter((c) => (c.progress?.box ?? 1) >= LEARNED_BOX).length;
-          const due = mine.filter((c) => c.progress && isDue(c.progress, today)).length;
+          const due = [...mine, ...drills.filter((d) => d.module === m.key)].filter((c) => c.progress && isDue(c.progress, today)).length;
           return (
             <section key={m.key} className="card card-pad">
               <h2 className="h2">{m.name}</h2>
@@ -40,13 +40,14 @@ export default async function TrainingPage() {
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
                 <div className="h-full bg-brand-600" style={{ width: `${mine.length ? (learned / mine.length) * 100 : 0}%` }} />
               </div>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <span className="text-sm text-slate-600">
-                  {learned} of {mine.length} learned{due > 0 && <span className="text-amber-600"> · {due} due</span>}
-                </span>
+              <p className="mt-2 text-sm text-slate-600">
+                {learned} of {mine.length} cards learned{due > 0 && <span className="text-amber-600"> · {due} due</span>}
+              </p>
+              <div className="mt-3 flex gap-2">
                 {mine.length > 0 && (
-                  <Link href={`/training/practice?module=${m.key}&type=cards`} className="btn-secondary">Practice cards</Link>
+                  <Link href={`/training/practice?module=${m.key}&type=cards`} className="btn-secondary flex-1">Cards</Link>
                 )}
+                <Link href={`/training/practice?module=${m.key}&type=math`} className="btn-secondary flex-1">Math</Link>
               </div>
             </section>
           );

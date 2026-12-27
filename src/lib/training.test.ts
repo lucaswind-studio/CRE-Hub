@@ -82,7 +82,7 @@ test("no two starter cards are duplicates of each other", () => {
 
 test("returnTo only allows paths in this app", () => {
   assert.equal(safeReturnTo("/contacts?q=a", "/x"), "/contacts?q=a");
-  for (const bad of ["//evil.com", "/\\evil.com", "https://evil.com", "", null, undefined, ["/a"]]) assert.equal(safeReturnTo(bad, "/x"), "/x");
+  for (const bad of ["//evil.com", "/\\evil.com", "/\t/evil.com", "/\n/evil.com", "/\r\\evil.com", "/.//evil.com", "/a/..//evil.com", "//", "https://evil.com", "", null, undefined, ["/a"]]) assert.equal(safeReturnTo(bad, "/x"), "/x");
 });
 
 test("80 starter cards, 20 per module, unique slugs, every field filled", () => {

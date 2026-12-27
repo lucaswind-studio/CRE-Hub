@@ -6,8 +6,10 @@ import { STARTER_CARDS } from "./training-content";
 import {
   applyAnswer, cardMode, newProgress, orderForReview, pickChoices, type CardMode, type ModuleKey,
 } from "./training";
+import { DRILL_IDS, drillModule, isDrillId, makeDrill, type Drill, type DrillId } from "./training-drills";
 
 export const cardKey = (id: number) => `card:${id}`;
+export const drillKey = (id: DrillId) => `drill:${id}`;
 
 /** Adds any missing starter cards. Never touches existing rows, so edits and archived cards stay as they are. */
 export async function ensureStarterCards() {
@@ -38,6 +40,7 @@ export function isUsable(c: LoadedCard): boolean {
 }
 
 export type CardItem = {
+  kind: "card";
   itemKey: string;
   mode: CardMode;
   term: string;
@@ -53,6 +56,7 @@ export async function buildCardPractice(module: ModuleKey): Promise<CardItem[]> 
   return orderForReview(usable, todayISO()).map((c) => {
     const mode = cardMode(c.progress?.box ?? 1, c, new Set(terms).size);
     return {
+      kind: "card",
       itemKey: cardKey(c.id),
       mode,
       term: c.term,
@@ -64,8 +68,41 @@ export async function buildCardPractice(module: ModuleKey): Promise<CardItem[]> 
   });
 }
 
+// ---------- Drills ----------
+
+export type DrillItem = { kind: "drill"; itemKey: string; drill: Drill };
+export type PracticeItem = CardItem | DrillItem;
+
+/** Every drill type with its progress, or null if it's new. The schedule belongs to the type, not the numbers. */
+export async function loadDrills() {
+  const keys = DRILL_IDS.map(drillKey);
+  const rows = await db.select().from(trainingProgress).where(inArray(trainingProgress.itemKey, keys));
+  return DRILL_IDS.map((id) => ({
+    id,
+    module: drillModule(id),
+    progress: rows.find((r) => r.itemKey === drillKey(id)) ?? null,
+  }));
+}
+
+/** New numbers each time, picked here so the page can't disagree with the server. */
+function drillItem(id: DrillId): DrillItem {
+  return { kind: "drill", itemKey: drillKey(id), drill: makeDrill(id, Math.floor(Math.random() * 2 ** 31)) };
+}
+
+/** Modules with only a few drill types go round again, with new numbers, until there are this many. */
+const MIN_MATH_ITEMS = 6;
+
+export async function buildMathPractice(module: ModuleKey): Promise<DrillItem[]> {
+  const drills = orderForReview((await loadDrills()).filter((d) => d.module === module), todayISO());
+  return Array.from({ length: Math.max(drills.length, MIN_MATH_ITEMS) }, (_, i) => drillItem(drills[i % drills.length].id));
+}
+
+// ---------- Saving answers ----------
+
 /** Module for an item, looked up on the server so the browser can't record against something that isn't there. */
 async function moduleForItem(itemKey: string): Promise<string | null> {
+  const drill = itemKey.match(/^drill:(.+)$/)?.[1];
+  if (drill) return isDrillId(drill) ? drillModule(drill) : null;
   const id = Number(itemKey.match(/^card:(\d{1,9})$/)?.[1]);
   if (!id) return null;
   const [card] = await db.select({ module: trainingCards.module }).from(trainingCards).where(eq(trainingCards.id, id));
