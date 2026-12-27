@@ -1,5 +1,5 @@
 import { TermForm } from "@/components/training/TermForm";
-import { safeReturnTo } from "@/lib/training";
+import { safeReturnTo } from "@/lib/return-to";
 
 export const metadata = { title: "New training term" };
 

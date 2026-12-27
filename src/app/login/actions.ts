@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { safeReturnTo } from "@/lib/return-to";
 import { checkPassword, createSessionToken, SESSION_COOKIE } from "@/lib/session";
 
 // Simple in-memory throttle: slows brute-force attempts against the single password.
@@ -9,8 +10,7 @@ const attempts = new Map<string, { count: number; until: number }>();
 
 export async function login(formData: FormData) {
   const password = String(formData.get("password") ?? "");
-  const nextRaw = String(formData.get("next") ?? "/");
-  const next = nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/";
+  const next = safeReturnTo(formData.get("next"), "/");
 
   const key = "global";
   const a = attempts.get(key);

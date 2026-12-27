@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { db, followUps } from "@/db";
 import { requireAuth } from "@/lib/auth";
 import { addDaysISO, str, todayISO } from "@/lib/format";
+import { safeReturnTo } from "@/lib/return-to";
 
 function refresh() {
   revalidatePath("/", "layout");
@@ -53,6 +54,5 @@ export async function createFollowUp(fd: FormData) {
   if (!title) return;
   await db.insert(followUps).values({ title, dueDate, contactId, dealId });
   refresh();
-  const back = str(fd.get("returnTo"));
-  redirect(back && back.startsWith("/") && !back.startsWith("//") ? back : "/follow-ups");
+  redirect(safeReturnTo(fd.get("returnTo"), "/follow-ups"));
 }

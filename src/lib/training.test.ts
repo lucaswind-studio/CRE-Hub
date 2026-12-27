@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   applyAnswer, cardMode, findDuplicate, isDue, MODULE_KEYS, newProgress, orderForReview, pickChoices, pickForSession,
-  safeReturnTo, SESSION, streakLength, weakest, type ModuleKey, type Progress,
+  SESSION, streakLength, weakest, type ModuleKey, type Progress,
 } from "./training";
+import { safeReturnTo } from "./return-to";
 import { SCENARIOS, STARTER_CARDS } from "./training-content";
 import { addDaysISO } from "./format";
 

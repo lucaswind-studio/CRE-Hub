@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDrill, checkDrill, DRILL_IDS, drillModule, makeDrill, type Drill, type DrillId } from "./training-drills";
+import { buildDrill, checkDrill, dailySeed, DRILL_IDS, drillModule, makeDrill, type Drill, type DrillId } from "./training-drills";
 import { parseNum } from "./format";
 import { MODULE_KEYS } from "./training";
 
@@ -149,4 +149,26 @@ test("answers accept $, commas and %, within tolerance, and need the right pick"
 test("every module has at least two drills", () => {
   const count = Object.fromEntries(MODULE_KEYS.map((m) => [m, DRILL_IDS.filter((id) => drillModule(id) === m).length]));
   assert.deepEqual(count, { leasing: 7, sales: 8, owners: 3, buildings: 2 });
+});
+
+test("escalation: adding instead of compounding is wrong, the rounded right answer is right", () => {
+  const spec = buildDrill("escalated-rate", { base: 12, bump: 3, year: 4 });
+  assert.equal(checkDrill(spec, 13.08, null), false);
+  for (const ok of [13.11, 13.1127, 13.1, 13.15]) assert.equal(checkDrill(spec, ok, null), true, String(ok));
+  assert.equal(checkDrill(spec, 13.17, null), false);
+  assert.equal(checkDrill(buildDrill("escalated-rate", { base: 12, bump: 3, year: 2 }), 12.36, null), true); // same either way
+  for (let seed = 1; seed <= 2000; seed++) {
+    const d = makeDrill("escalated-rate", seed);
+    assert.ok(checkDrill(d, Number(d.answer.toFixed(2)), null), JSON.stringify(d.inputs));
+    if (d.trap != null) assert.ok(!checkDrill(d, Number(d.trap.toFixed(2)), null), JSON.stringify(d.inputs));
+  }
+});
+
+test("daily numbers stay the same all day and change the next day", () => {
+  for (const id of DRILL_IDS) {
+    const on = (day: string) => makeDrill(id, dailySeed(day, id));
+    assert.deepEqual(on("2026-12-28"), on("2026-12-28"));
+    const month = new Set(Array.from({ length: 28 }, (_, i) => JSON.stringify(on(`2027-02-${String(i + 1).padStart(2, "0")}`).inputs)));
+    assert.ok(month.size >= 26, `${id}: ${month.size}`);
+  }
 });

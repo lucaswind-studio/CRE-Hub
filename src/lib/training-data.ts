@@ -7,7 +7,7 @@ import {
   applyAnswer, cardMode, isDue, isModuleKey, newProgress, orderForReview, pickChoices, pickForSession, SESSION, streakLength,
   weakest, type CardMode, type ModuleKey,
 } from "./training";
-import { DRILL_IDS, drillInfo, drillModule, isDrillId, makeDrill, type Drill, type DrillId } from "./training-drills";
+import { dailySeed, DRILL_IDS, drillModule, drillQuestion, isDrillId, makeDrill, type Drill, type DrillId } from "./training-drills";
 
 export const cardKey = (id: number) => `card:${id}`;
 export const drillKey = (id: DrillId) => `drill:${id}`;
@@ -94,9 +94,9 @@ export function loadDrills() {
   return withProgress(DRILL_IDS.map((id) => ({ id, itemKey: drillKey(id), module: drillModule(id) })));
 }
 
-/** New numbers each time, picked here so the page can't disagree with the server. */
-function drillItem(id: DrillId): DrillItem {
-  return { kind: "drill", itemKey: drillKey(id), drill: makeDrill(id, Math.floor(Math.random() * 2 ** 31)) };
+/** New numbers each time unless a seed is given, picked here so the page can't disagree with the server. */
+function drillItem(id: DrillId, seed = Math.floor(Math.random() * 2 ** 31)): DrillItem {
+  return { kind: "drill", itemKey: drillKey(id), drill: makeDrill(id, seed) };
 }
 
 /** Modules with only a few drill types go round again, with new numbers, until there are this many. */
@@ -122,9 +122,6 @@ export async function buildScenarioPractice(module: ModuleKey): Promise<Scenario
 }
 
 // ---------- Daily session ----------
-
-/** A drill missed earlier today. Its numbers weren't saved, so only the lesson is left. */
-export type MissedNote = { kind: "note"; itemKey: string; title: string; detail: string };
 
 async function loadToday(today: string) {
   const answers = await db
@@ -179,18 +176,16 @@ export async function buildSession() {
   const d = await loadDaily();
   const items: PracticeItem[] = [
     ...d.left.cards.map((c) => cardItem(c, d.cards)),
-    ...d.left.drills.map((x) => drillItem(x.id)),
+    ...d.left.drills.map((x) => drillItem(x.id, dailySeed(d.today, x.id))),
     ...d.left.scenarios.map((s): ScenarioItem => ({ kind: "scenario", itemKey: s.itemKey, scenario: s.scenario })),
   ];
-  const missed = d.answers.filter((a) => !a.correct).flatMap(({ itemKey }): (CardItem | ScenarioItem | MissedNote)[] => {
+  const missed = d.answers.filter((a) => !a.correct).flatMap(({ itemKey }): PracticeItem[] => {
     const card = d.cards.find((c) => c.itemKey === itemKey);
     if (card) return [cardItem(card, d.cards)];
     const scenario = d.scenarios.find((s) => s.itemKey === itemKey);
     if (scenario) return [{ kind: "scenario", itemKey, scenario: scenario.scenario }];
     const drill = d.drills.find((x) => x.itemKey === itemKey);
-    if (!drill) return []; // a term deleted since
-    const { question, miss } = drillInfo(drill.id);
-    return [{ kind: "note", itemKey, title: question, detail: miss }];
+    return drill ? [drillItem(drill.id, dailySeed(d.today, drill.id))] : []; // nothing for a term deleted since
   });
   return { today: d.today, items, missed, answered: d.answered, right: d.right, streak: d.streak };
 }
@@ -212,7 +207,7 @@ export function weakestItems({ cards, drills, scenarios }: Daily, count = 5) {
   return weakest(
     [
       ...cards.map((c) => ({ ...c, label: c.term, type: "Card", href: `/training/terms/${c.id}?returnTo=/training` })),
-      ...drills.map((d) => ({ ...d, label: drillInfo(d.id).question, type: "Math", href: practice(d.module, "math") })),
+      ...drills.map((d) => ({ ...d, label: drillQuestion(d.id), type: "Math", href: practice(d.module, "math") })),
       ...scenarios.map((s) => ({ ...s, label: `“${s.scenario.line}”`, type: "Scenario", href: practice(s.module, "scenarios") })),
     ],
     count,

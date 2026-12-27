@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { TermForm } from "@/components/training/TermForm";
 import { db, trainingCards } from "@/db";
-import { safeReturnTo } from "@/lib/training";
+import { safeReturnTo } from "@/lib/return-to";
 import { deleteTerm, setTermArchived } from "../../actions";
 
 export const metadata = { title: "Edit term" };

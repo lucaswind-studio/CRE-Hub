@@ -21,13 +21,14 @@ export type Drill = {
   answerText: string;
   unit: string; // shown beside the answer box
   tolerance: number; // how far off a typed answer may be, in the answer's own unit
+  trap?: number; // what the common miss gives, when it lands close enough to be accepted by mistake
   choice?: DrillChoice; // some drills also ask for a pick
   steps: DrillStep[];
   miss: string;
   why: string;
 };
 
-type Solved = Pick<Drill, "inputs" | "answer" | "answerText" | "steps" | "choice">;
+type Solved = Pick<Drill, "inputs" | "answer" | "answerText" | "steps" | "choice" | "trap">;
 
 type Def<I> = {
   module: ModuleKey;
@@ -182,7 +183,12 @@ const DEFS = {
     tolerance: 0.05,
     miss: "Adding the percent to year 1 each time instead of compounding.",
     why: "Bumps are where the landlord's growth comes from.",
-    pick: (r) => ({ base: r.step(10, 18, 0.25), bump: r.step(2, 5, 0.5), year: r.step(2, 5, 1) }),
+    pick: (r) =>
+      r.until(
+        () => ({ base: r.step(10, 18, 0.25), bump: r.step(2, 5, 0.5), year: r.step(2, 5, 1) }),
+        // From year 3, adding instead of compounding has to come out at least a cent lower to be told apart.
+        (i) => i.year === 2 || compounded(i) - added(i) >= 0.01,
+      ),
     solve: (i) => {
       const years = leaseSchedule(lease({ squareFeet: 1, baseRatePsf: i.base, escalationPct: i.bump, termMonths: 60 }));
       const answer = years[i.year - 1].ratePsf;
@@ -194,6 +200,7 @@ const DEFS = {
         ],
         answer,
         answerText: psf(answer),
+        trap: i.year > 2 ? added(i) : undefined,
         steps: years.slice(0, i.year).map((y, n) => ({
           op: n ? "×" : undefined,
           label: n ? `${(1 + i.bump / 100).toFixed(3)} = year ${y.year}` : "Year 1",
@@ -752,6 +759,10 @@ function payback(i: { sf: number; base: number; free: number; ti: number }) {
   );
 }
 
+type Bumps = { base: number; bump: number; year: number };
+const compounded = (i: Bumps) => i.base * Math.pow(1 + i.bump / 100, i.year - 1);
+const added = (i: Bumps) => i.base * (1 + (i.bump / 100) * (i.year - 1));
+
 function months(n: number): string {
   return `${n} ${n === 1 ? "month" : "months"}`;
 }
@@ -782,9 +793,15 @@ export function drillModule(id: DrillId): ModuleKey {
   return DEFS[id].module;
 }
 
-/** The parts of a drill that don't depend on its numbers. */
-export function drillInfo(id: DrillId): Pick<Drill, "question" | "miss"> {
-  return { question: DEFS[id].question, miss: DEFS[id].miss };
+export function drillQuestion(id: DrillId): string {
+  return DEFS[id].question;
+}
+
+/** One set of numbers per drill per day, so a session can be reopened, or a miss shown again, with the same numbers. */
+export function dailySeed(dateISO: string, id: DrillId): number {
+  let h = 0x811c9dc5; // FNV-1a
+  for (const ch of `${dateISO} ${id}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
+  return h >>> 0;
 }
 
 /** Builds a drill from exact inputs. Tests use it for the worked examples. */
@@ -803,7 +820,11 @@ export function makeDrill(id: DrillId, seed: number): Drill {
   return buildDrill(id, d.pick(new Picker(seeded(seed))));
 }
 
-/** Right when the number is close enough and, if the drill also asks for a pick, that's right too. */
-export function checkDrill(d: Pick<Drill, "answer" | "tolerance" | "choice">, typed: number, picked: string | null): boolean {
+/**
+ * Right when the number is close enough and, if the drill also asks for a pick, that's right too.
+ * A number nearer to the common miss than to the answer is wrong, even inside the tolerance.
+ */
+export function checkDrill(d: Pick<Drill, "answer" | "tolerance" | "choice" | "trap">, typed: number, picked: string | null): boolean {
+  if (d.trap != null && Math.abs(typed - d.trap) < Math.abs(typed - d.answer)) return false;
   return Math.abs(typed - d.answer) <= d.tolerance + 1e-9 && (!d.choice || picked === d.choice.correct);
 }

@@ -5,18 +5,18 @@ import { useEffect, useRef, useState } from "react";
 import { finishSession, recordAnswer } from "@/app/(app)/training/actions";
 import { todayISO } from "@/lib/format";
 import { shuffle } from "@/lib/training";
-import type { MissedNote, PracticeItem } from "@/lib/training-data";
+import type { PracticeItem } from "@/lib/training-data";
 import { CardStep } from "./CardStep";
 import { DrillStep } from "./DrillStep";
 import { ScenarioStep } from "./ScenarioStep";
 import { BIG, useKeys, type AnswerOptions, type SaveState } from "./step";
 
 type Answer = AnswerOptions & { clientId: string; correct: boolean };
-type MissedItem = { item: PracticeItem | MissedNote; leftOut?: string[] };
+type MissedItem = { item: PracticeItem; leftOut?: string[] };
 type Queued = PracticeItem & { repeat?: boolean };
 
 /** Set for the daily session only: what was already answered today, before this page opened. */
-export type DailyStart = { today: string; answered: number; right: number; missed: (PracticeItem | MissedNote)[]; streak: number };
+export type DailyStart = { today: string; answered: number; right: number; missed: PracticeItem[]; streak: number };
 
 /** Daily answers saved since this tab loaded, as "date item". Lets a page restored by the Back button notice it's out of date. */
 const savedInTab = new Set<string>();
@@ -238,14 +238,6 @@ function Finish({ title, right, answered, missed, daily, streak }: {
 }
 
 function Missed({ item, leftOut }: MissedItem) {
-  if (item.kind === "note") {
-    return (
-      <>
-        <div className="font-medium">{item.title}</div>
-        <div className="text-slate-600">Common miss: {item.detail}</div>
-      </>
-    );
-  }
   if (item.kind === "scenario") {
     const { scenario } = item;
     return (

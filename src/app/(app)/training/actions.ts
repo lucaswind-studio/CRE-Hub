@@ -6,7 +6,8 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, trainingCards, trainingProgress } from "@/db";
 import { requireAuth } from "@/lib/auth";
-import { findDuplicate, MODULE_KEYS, safeReturnTo } from "@/lib/training";
+import { safeReturnTo } from "@/lib/return-to";
+import { findDuplicate, MODULE_KEYS } from "@/lib/training";
 import { cardKey, ensureStarterCards, loadStreak, saveAnswer } from "@/lib/training-data";
 
 function refresh() {
