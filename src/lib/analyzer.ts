@@ -22,10 +22,27 @@ export type Flag = "good" | "warn" | "bad" | "none";
 
 // ---------- Property / investment ----------
 
+/** Rent is quoted per SF per year, or per month for the whole bay. */
+export type RentUnit = "psf_yr" | "month";
+
+export type Bay = {
+  id: number; // stable; used as the React key
+  sf: number | null;
+  unit: RentUnit; // applies to both rent and marketRent
+  rent: number | null; // contract rent, kept while the bay is marked vacant
+  vacant: boolean;
+  marketRent: number | null; // used only while vacant
+  tenant: string; // reference only
+  leaseEnd: string; // YYYY-MM-DD or "", reference only
+};
+
 export type InvestmentInputs = {
   price: number;
   squareFeet: number;
-  grossRent: number; // annual scheduled base rent ($)
+  grossRent: number; // annual scheduled base rent ($), as typed; ignored while useBays is on
+  useBays: boolean; // take base rent from the bay list instead of grossRent
+  bays: Bay[];
+  vacantReimbPsf: number; // $/SF/yr recovered from vacant bays once leased (Fully leased case only)
   reimbursements: number; // annual expense recoveries from tenants ($), e.g. NNN
   otherIncome: number; // annual ($)
   vacancyPct: number; // % of potential gross income
@@ -43,6 +60,9 @@ export const DEFAULT_INVESTMENT: InvestmentInputs = {
   price: 0,
   squareFeet: 0,
   grossRent: 0,
+  useBays: false,
+  bays: [],
+  vacantReimbPsf: 0,
   reimbursements: 0,
   otherIncome: 0,
   vacancyPct: 5,
@@ -73,8 +93,109 @@ export function loanConstant(ratePct: number, amortYears: number): number {
 
 const div = (a: number, b: number) => (b ? a / b : NaN);
 
+// ---------- Rent roll by bay ----------
+
+/** Blank, negative or non-finite entries count as 0. */
+const amount = (n: number | null | undefined) => (n != null && Number.isFinite(n) && n > 0 ? n : 0);
+
+/** A blank bay whose id is not used by any bay in the list. */
+export function newBay(bays: Bay[]): Bay {
+  const id = bays.reduce((max, b) => Math.max(max, b.id), 0) + 1;
+  return { id, sf: null, unit: "psf_yr", rent: null, vacant: false, marketRent: null, tenant: "", leaseEnd: "" };
+}
+
+/** Removes a bay; removing the last one leaves a single blank bay (with a new id). */
+export function removeBay(bays: Bay[], id: number): Bay[] {
+  const rest = bays.filter((b) => b.id !== id);
+  return rest.length ? rest : [newBay(bays)];
+}
+
+export function bayHasData(b: Bay): boolean {
+  return b.sf != null || b.rent != null || b.marketRent != null || b.vacant || b.tenant.trim() !== "" || b.leaseEnd !== "";
+}
+
+/**
+ * Rent for one bay in every unit: contract rent if occupied, market rent if vacant.
+ * psf is NaN when SF is blank.
+ */
+export function bayRent(b: Bay) {
+  const sf = amount(b.sf);
+  const rent = amount(b.vacant ? b.marketRent : b.rent);
+  const annual = b.unit === "month" ? rent * 12 : sf * rent;
+  return { annual, monthly: annual / 12, psf: div(annual, sf) };
+}
+
+/** Switches a bay's rent unit, converting both rents to the cent. Without SF they can't be converted, so they clear. */
+export function convertBayUnit(b: Bay, unit: RentUnit): Bay {
+  if (unit === b.unit) return b;
+  const sf = amount(b.sf);
+  const convert = (rent: number | null) => {
+    if (rent == null || !sf) return null;
+    const raw = unit === "month" ? (rent * sf) / 12 : (rent * 12) / sf;
+    return Math.round(raw * 100) / 100;
+  };
+  return { ...b, unit, rent: convert(b.rent), marketRent: convert(b.marketRent) };
+}
+
+export function summarizeBays(bays: Bay[]) {
+  let totalSf = 0, occupiedSf = 0, vacantCount = 0, rentToday = 0, rentFullyLeased = 0;
+  for (const b of bays) {
+    const sf = amount(b.sf);
+    const { annual } = bayRent(b);
+    totalSf += sf;
+    rentFullyLeased += annual;
+    if (b.vacant) vacantCount++;
+    else {
+      occupiedSf += sf;
+      rentToday += annual;
+    }
+  }
+  return {
+    totalSf,
+    occupiedSf,
+    vacantSf: totalSf - occupiedSf,
+    vacantCount,
+    occupiedPct: div(occupiedSf, totalSf) * 100,
+    rentToday,
+    rentFullyLeased,
+    avgOccupiedPsf: div(rentToday, occupiedSf),
+  };
+}
+
+/** The same deal with every vacant bay leased at its market rent. */
+export function fullyLeasedInputs(i: InvestmentInputs): InvestmentInputs {
+  if (!i.useBays) return i;
+  const s = summarizeBays(i.bays);
+  return {
+    ...i,
+    useBays: false,
+    grossRent: s.rentFullyLeased,
+    reimbursements: i.reimbursements + amount(i.vacantReimbPsf) * s.vacantSf,
+  };
+}
+
+/** Today vs. Fully leased, both from analyzeInvestment. */
+export function compareFullyLeased(i: InvestmentInputs, t: Thresholds) {
+  const today = analyzeInvestment(i, t);
+  const leased = analyzeInvestment(fullyLeasedInputs(i), t);
+  const row = (key: "baseRent" | "noi" | "capRate" | "dscr" | "cashOnCash" | "maxPriceAtMarketCap") => ({
+    today: today[key],
+    leased: leased[key],
+    diff: leased[key] - today[key],
+  });
+  return {
+    baseRent: row("baseRent"),
+    noi: row("noi"),
+    capRate: row("capRate"),
+    dscr: row("dscr"),
+    cashOnCash: row("cashOnCash"),
+    valueAtMarketCap: row("maxPriceAtMarketCap"),
+  };
+}
+
 export function analyzeInvestment(i: InvestmentInputs, t: Thresholds) {
-  const potentialGross = i.grossRent + i.reimbursements + i.otherIncome;
+  const baseRent = i.useBays ? summarizeBays(i.bays).rentToday : i.grossRent;
+  const potentialGross = baseRent + i.reimbursements + i.otherIncome;
   const vacancyLoss = potentialGross * (i.vacancyPct / 100);
   const egi = potentialGross - vacancyLoss;
   const noi = i.noiOverride != null ? i.noiOverride : egi - i.opex;
@@ -126,7 +247,7 @@ export function analyzeInvestment(i: InvestmentInputs, t: Thresholds) {
   };
 
   return {
-    potentialGross, vacancyLoss, egi, noi, reserves, capRate, pricePsf, loan, debtService, dscr,
+    baseRent, potentialGross, vacancyLoss, egi, noi, reserves, capRate, pricePsf, loan, debtService, dscr,
     debtYield, cashFlow, closingCosts, equity, cashOnCash, breakEvenOccupancy, expenseRatio,
     maxPriceAtMarketCap, maxPriceForDscr, maxPriceForCoc, maxLoanForDscr, noiCushionPct, flags,
   };

@@ -13,15 +13,17 @@ export function Num({
   step,
   hint,
   allowEmpty,
+  readOnly,
 }: {
   label: string;
   value: number | null;
-  onChange: (v: number | null) => void;
+  onChange?: (v: number | null) => void;
   prefix?: string;
   suffix?: string;
   step?: number;
   hint?: string;
   allowEmpty?: boolean;
+  readOnly?: boolean;
 }) {
   const [text, setText] = useState<string | null>(null);
   const shown = text ?? (value == null || Number.isNaN(value) ? "" : String(value));
@@ -31,16 +33,17 @@ export function Num({
       <span className="relative block">
         {prefix && <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-slate-400">{prefix}</span>}
         <input
-          className={`input tabular-nums ${prefix ? "pl-7" : ""} ${suffix ? "pr-12" : ""}`}
+          className={`input tabular-nums ${prefix ? "pl-7" : ""} ${suffix ? "pr-12" : ""} ${readOnly ? "bg-slate-100 text-slate-600" : ""}`}
           inputMode="decimal"
           value={shown}
           step={step}
+          readOnly={readOnly}
           onChange={(e) => {
             const raw = e.target.value;
             setText(raw);
             const cleaned = raw.replace(/[$,%\s]/g, "");
-            if (cleaned === "") onChange(allowEmpty ? null : 0);
-            else if (!Number.isNaN(Number(cleaned))) onChange(Number(cleaned));
+            if (cleaned === "") onChange?.(allowEmpty ? null : 0);
+            else if (!Number.isNaN(Number(cleaned))) onChange?.(Number(cleaned));
           }}
           onBlur={() => setText(null)}
         />

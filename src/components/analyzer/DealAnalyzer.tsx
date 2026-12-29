@@ -6,6 +6,7 @@ import {
   analyzeInvestment,
   analyzeLease,
   leaseSchedule,
+  newBay,
   type CommissionInputs,
   type Flag,
   type InvestmentInputs,
@@ -14,6 +15,7 @@ import {
   type Thresholds,
 } from "@/lib/analyzer";
 import { fmtMoney, fmtNum, fmtPct } from "@/lib/format";
+import { FullyLeasedCard, RentRoll } from "./RentRoll";
 import { Line, Metric, Num } from "./ui";
 
 type Mode = "investment" | "lease";
@@ -206,8 +208,27 @@ function InvestmentView({
             <Num label="NOI" value={inv.noiOverride} onChange={(v) => setInv((s) => ({ ...s, noiOverride: v ?? 0 }))} prefix="$" suffix="/yr" />
           ) : (
             <div className="grid grid-cols-2 gap-3">
-              <Num label="Base rent" value={inv.grossRent} onChange={up("grossRent")} prefix="$" suffix="/yr" hint={inv.squareFeet ? `${fmtMoney(inv.grossRent / inv.squareFeet, 2)}/SF` : undefined} />
+              <div>
+                {inv.useBays ? (
+                  <Num label="Base rent · From bays" value={Math.round(a.baseRent * 100) / 100} readOnly prefix="$" suffix="/yr" hint={inv.squareFeet ? `${fmtMoney(a.baseRent / inv.squareFeet, 2)}/SF of building` : undefined} />
+                ) : (
+                  <Num label="Base rent" value={inv.grossRent} onChange={up("grossRent")} prefix="$" suffix="/yr" hint={inv.squareFeet ? `${fmtMoney(a.baseRent / inv.squareFeet, 2)}/SF` : undefined} />
+                )}
+                <label className="mt-2 flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 shrink-0"
+                    checked={inv.useBays}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      setInv((s) => ({ ...s, useBays: on, bays: on && s.bays.length === 0 ? [newBay([])] : s.bays }));
+                    }}
+                  />
+                  Enter rent by bay
+                </label>
+              </div>
               <Num label="Expense reimbursements" value={inv.reimbursements} onChange={up("reimbursements")} prefix="$" suffix="/yr" hint="NNN recoveries" />
+              {inv.useBays && <RentRoll inv={inv} setInv={setInv} />}
               <Num label="Other income" value={inv.otherIncome} onChange={up("otherIncome")} prefix="$" suffix="/yr" />
               <Num label="Vacancy & credit loss" value={inv.vacancyPct} onChange={up("vacancyPct")} suffix="%" />
               <Num label="Operating expenses" value={inv.opex} onChange={up("opex")} prefix="$" suffix="/yr" hint={inv.squareFeet ? `${fmtMoney(inv.opex / inv.squareFeet, 2)}/SF · taxes, ins., CAM, mgmt` : "taxes, insurance, CAM, mgmt"} />
@@ -217,7 +238,7 @@ function InvestmentView({
 
           {!direct && (
             <div className="rounded-lg bg-slate-50 p-3">
-              <Line label="Base rent" value={fmtMoney(inv.grossRent)} />
+              <Line label="Base rent" value={fmtMoney(a.baseRent)} />
               <Line op="+" label="Reimbursements" value={fmtMoney(inv.reimbursements)} />
               <Line op="+" label="Other income" value={fmtMoney(inv.otherIncome)} />
               <Line op="=" label="Potential gross income" value={fmtMoney(a.potentialGross)} strong />
@@ -251,6 +272,8 @@ function InvestmentView({
           </div>
         </section>
       </div>
+
+      {!direct && inv.useBays && <FullyLeasedCard inv={inv} t={t} />}
 
       <section className="card card-pad space-y-3">
         <h2 className="h2">Where the deal breaks</h2>
